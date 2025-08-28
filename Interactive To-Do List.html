@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creative To-Do List (Dark Theme)</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue.js library -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Google Fonts: Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        /* Custom transitions for the list items */
+        .list-enter-active,
+        .list-leave-active {
+            transition: all 0.5s cubic-bezier(0.55, 0, 0.1, 1);
+        }
+        .list-enter-from,
+        .list-leave-to {
+            opacity: 0;
+            transform: scale(0.8) translateX(30px);
+        }
+
+        /* Animation for the checkmark when a task is completed */
+        .task-checkbox:checked + .task-text {
+            text-decoration-color: #4ade80; /* green-400 */
+        }
+        .task-checkbox:checked + .task-text:after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 120%;
+            height: 120%;
+            background: radial-gradient(circle, rgba(74, 222, 128, 0.4) 0%, rgba(74, 222, 128, 0) 70%);
+            border-radius: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            animation: celebrate 0.6s ease-out forwards;
+        }
+        @keyframes celebrate {
+            to {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-purple-900 to-slate-800 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Vue App Container -->
+    <div id="app" class="w-full max-w-md mx-auto">
+        <div class="bg-slate-800/70 backdrop-blur-xl rounded-2xl shadow-lg p-6 border border-slate-700">
+            
+            <!-- Header -->
+            <header class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-slate-100">My Awesome To-Do's</h1>
+                <p class="text-slate-400 mt-1">Let's make today productive and fun!</p>
+            </header>
+
+            <!-- Add Task Form -->
+            <form @submit.prevent="addTask" class="flex items-center gap-3 mb-4">
+                <input 
+                    v-model="newTask"
+                    type="text" 
+                    placeholder="What's next on the list?"
+                    class="flex-grow w-full px-4 py-3 bg-slate-700/50 text-white border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all shadow-sm placeholder-slate-400"
+                >
+                <button 
+                    type="submit"
+                    class="bg-purple-600 text-white font-semibold py-3 px-5 rounded-lg shadow-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 focus:ring-offset-slate-800 transition-all transform hover:scale-105 active:scale-95"
+                >
+                    Add
+                </button>
+            </form>
+
+            <!-- Progress Bar and Clear Button -->
+            <div v-if="tasks.length > 0" class="mb-6">
+                <div class="flex justify-between items-center mb-2">
+                     <span class="text-sm font-semibold text-slate-300">Progress</span>
+                     <span class="text-sm font-bold text-purple-400">{{ Math.round(progress) }}%</span>
+                </div>
+                <div class="w-full bg-slate-700 rounded-full h-2.5">
+                    <div class="bg-gradient-to-r from-green-400 to-blue-500 h-2.5 rounded-full transition-all duration-500" :style="{ width: progress + '%' }"></div>
+                </div>
+            </div>
+
+            <!-- Task List -->
+            <div class="space-y-3 min-h-[150px]">
+                <!-- Celebration message when all tasks are done -->
+                <div v-if="allTasksDone" class="text-center py-8">
+                     <h2 class="text-2xl font-bold text-green-400">All Done! 🎉</h2>
+                     <p class="text-slate-400">Great job, you're amazing!</p>
+                </div>
+                
+                <transition-group name="list" tag="ul" class="space-y-3">
+                    <li 
+                        v-for="task in tasks" 
+                        :key="task.id"
+                        class="flex items-center justify-between bg-slate-700/60 p-4 rounded-lg shadow-sm transition-all border border-slate-700"
+                        :class="{ 'opacity-50': task.completed }"
+                    >
+                        <div class="flex items-center overflow-hidden">
+                            <input 
+                                type="checkbox"
+                                :checked="task.completed"
+                                @change="toggleComplete(task.id)"
+                                class="task-checkbox h-5 w-5 flex-shrink-0 rounded border-gray-500 bg-slate-600 text-purple-500 focus:ring-purple-500 cursor-pointer"
+                            >
+                            <span 
+                                class="task-text ml-4 text-slate-200 relative"
+                                :class="{ 'line-through text-slate-500': task.completed }"
+                            >
+                                {{ task.text }}
+                            </span>
+                        </div>
+                        <button 
+                            @click="deleteTask(task.id)"
+                            class="text-red-500 hover:text-red-400 transition-colors ml-4"
+                            aria-label="Delete task"
+                        >
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </li>
+                </transition-group>
+
+                <div v-if="tasks.length === 0 && !allTasksDone" class="text-center py-8">
+                    <p class="text-slate-400">Your task list is empty. Add one to get started!</p>
+                </div>
+            </div>
+
+            <!-- Clear Completed Button -->
+            <div v-if="completedTasksCount > 0" class="mt-6 text-center">
+                <button @click="clearCompleted" class="text-sm text-slate-400 hover:text-slate-200 hover:underline">
+                    Clear {{ completedTasksCount }} completed task(s)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    newTask: '',
+                    tasks: [
+                        { id: 1, text: 'Learn Vue.js fundamentals', completed: true },
+                        { id: 2, text: 'Build a creative to-do app', completed: false },
+                        { id: 3, text: 'Celebrate the accomplishment!', completed: false }
+                    ]
+                };
+            },
+            computed: {
+                completedTasksCount() {
+                    return this.tasks.filter(task => task.completed).length;
+                },
+                incompleteTasksCount() {
+                    return this.tasks.filter(task => !task.completed).length;
+                },
+                progress() {
+                    if (this.tasks.length === 0) return 0;
+                    return (this.completedTasksCount / this.tasks.length) * 100;
+                },
+                allTasksDone() {
+                    return this.tasks.length > 0 && this.incompleteTasksCount === 0;
+                }
+            },
+            methods: {
+                addTask() {
+                    if (this.newTask.trim() === '') return;
+                    this.tasks.unshift({
+                        id: Date.now(),
+                        text: this.newTask,
+                        completed: false
+                    });
+                    this.newTask = '';
+                },
+                toggleComplete(id) {
+                    const task = this.tasks.find(task => task.id === id);
+                    if (task) {
+                        task.completed = !task.completed;
+                    }
+                },
+                deleteTask(id) {
+                    this.tasks = this.tasks.filter(task => task.id !== id);
+                },
+                clearCompleted() {
+                    this.tasks = this.tasks.filter(task => !task.completed);
+                }
+            }
+        }).mount('#app');
+    </script>
+
+</body>
+</html>
